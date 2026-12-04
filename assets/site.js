@@ -15,7 +15,11 @@
   var EV = 'https://staged-ev.cfdist2.workers.dev/ev';
   /* 'view' (25/11/2026): una riga per pagina vista, con la sorgente (utm_source o sito di provenienza),
      per avere il tasso visite → clic app anche senza cookie. Solo sui domini veri, non in locale. */
-  var EV_NAMES = { view: 1, click_app: 1, sign_up: 1, generate_lead: 1, contact_email: 1 };
+  /* Studio della home (04/12/2026, consiglio staged-20261204-3): 'Prova ora — gratis' porta allo studio
+     in pagina (#studio), non ad app.html, quindi contiamo anche le prove: foto caricata, generazione
+     avviata/riuscita/fallita e limite gratuito raggiunto (assets/studio.js, funzione track). */
+  var EV_NAMES = { view: 1, click_app: 1, sign_up: 1, generate_lead: 1, contact_email: 1,
+    home_upload: 1, home_generate_start: 1, home_generate_success: 1, home_generate_fail: 1, home_quota_exceeded: 1 };
   function evCount(name, params) {
     if (!EV_NAMES[name]) return;
     try {

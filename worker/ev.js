@@ -7,7 +7,9 @@
 // POST /ev        {"e":"view"|"click_app","p":"/guide/…","l":"it","s":"hero"}  → 204
 // GET  /ev-stats  ?days=35  → {"since":"AAAA-MM-GG","rows":[{day,e,p,l,s,n,v}]}
 
-const EVENTS = ['view', 'click_app', 'sign_up', 'generate_lead', 'contact_email'];  // 'view' dal 25/11/2026: una riga per pagina vista
+const EVENTS = ['view', 'click_app', 'sign_up', 'generate_lead', 'contact_email',  // 'view' dal 25/11/2026: una riga per pagina vista
+  // Prove nello studio della home (04/12/2026): foto caricata, generazione avviata/riuscita/fallita, limite gratuito raggiunto
+  'home_upload', 'home_generate_start', 'home_generate_success', 'home_generate_fail', 'home_quota_exceeded'];
 const ORIGINS = ['https://home-staged.ai', 'https://www.home-staged.ai', 'https://staged-ai.web.app', 'https://staged-ai.firebaseapp.com'];
 
 function cors(req) {
