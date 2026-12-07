@@ -556,6 +556,15 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://home-staged.ai/guide/home-staging-prima-dopo.html</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="it" href="https://home-staged.ai/guide/home-staging-prima-dopo.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://home-staged.ai/en/guides/virtual-staging-examples.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://home-staged.ai/guide/home-staging-prima-dopo.html"/>
+  </url>
+  <url>
     <loc>https://home-staged.ai/en/guides/bathroom-renovation-cost-italy.html</loc>
     <lastmod>2026-11-30</lastmod>
     <changefreq>monthly</changefreq>
