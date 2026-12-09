@@ -828,6 +828,37 @@ textarea{resize:vertical;line-height:1.5}
 
 <script src="/assets/consent.js?v=1.0.0" data-gtm="GTM-MX9H34XN" data-clarity="wifg72oiw0" data-legacy="hs_cookie_consent" data-policy="/cookie-policy.html" data-accent="#946E32"></script>
 
+<script>
+/* Contatore anonimo dentro l'app (09/12/2026, consiglio staged-20261207-r2; Worker "staged-ev", worker/ev.js).
+   Dopo il click_app delle guide sapere se chi arriva prova davvero: foto caricata, generazione avviata,
+   riuscita o fallita, nuovo account. Niente cookie né storage, nessun dato personale:
+   solo evento, pagina, lingua e sorgente (?from=… se c'è, altrimenti la pagina del sito da cui arriva). */
+(function () {
+  var EV = 'https://staged-ev.cfdist2.workers.dev/ev';
+  var live = /(^|\.)home-staged\.ai$|^staged-ai\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
+  var src = '';
+  try {
+    var f = (location.search.match(/[?&]from=([^&#]*)/) || [])[1];
+    if (f) src = decodeURIComponent(f);
+    else if (document.referrer) {
+      var r = new URL(document.referrer);
+      src = r.hostname === location.hostname ? r.pathname : r.hostname.replace(/^www\./, '');
+    }
+  } catch (e) {}
+  src = String(src).slice(0, 40);
+  var sent = {};
+  window.appEv = function (name, once) {
+    if (!live || (once && sent[name])) return;
+    sent[name] = 1;
+    try {
+      var body = JSON.stringify({ e: name, p: location.pathname, l: document.documentElement.lang || '', s: src });
+      if (navigator.sendBeacon) navigator.sendBeacon(EV, new Blob([body], { type: 'text/plain' }));
+      else fetch(EV, { method: 'POST', body: body, keepalive: true, mode: 'no-cors' });
+    } catch (e) {}
+  };
+})();
+</script>
+
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged,
@@ -1053,6 +1084,7 @@ onAuthStateChanged(auth, async (user) => {
     if(!snap.exists()){
       await setDoc(ref,{email:user.email,displayName:user.displayName||'',credits:10,createdAt:new Date().toISOString()});
       window._userCredits=10;
+      if(window.appEv) window.appEv('app_sign_up', true);
     } else { window._userCredits=snap.data().credits||0; }
     // Load and apply user's brand (if any) — falls back to default
     if(window._loadBrandForUser && window._applyBrand){
@@ -2830,6 +2862,7 @@ function queueRecognize(idx){ /* legacy — not used */ }
 
 
 function addFiles(files){
+  if(files && files.length && window.appEv) window.appEv('app_upload', true);
   Array.from(files).slice(0, 10-images.length).forEach(function(f){
     const reader = new FileReader();
     reader.onload = function(e){
@@ -4496,6 +4529,7 @@ async function runPipeline(){
   }
 
   $('runbtn').disabled=true;
+  if(window.appEv) window.appEv('app_generate_start');
   if(!_pendingNewVersion && !window._reanalyzeKeepId){
     _setCurrentProject(null); // new analysis = new project
     window._pilotLog = {}; window._pilotListing = '';
@@ -4721,6 +4755,7 @@ async function runPipeline(){
       }
     }
     setStatus('✓ Completato');
+    if(window.appEv) window.appEv('app_generate_success');
     ovUpdateStatus('✓ Tutte le foto pronte');
     // Hide the (old-style) progress pills once done; results take over.
     var _pw=document.getElementById('progressWrap'); if(_pw) _pw.classList.remove('on');
@@ -4731,6 +4766,7 @@ async function runPipeline(){
     // Onboarding fase 2 (una sola volta): come modificare, varianti, preventivo, download
     if(typeof maybeStartResultTour==='function') maybeStartResultTour();
   } catch(err){
+    if(window.appEv) window.appEv('app_generate_fail');
     hideLoading();
     showErr('Errore: '+err.message);
     setStatus('');
