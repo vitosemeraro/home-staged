@@ -355,6 +355,19 @@ Restituisci SOLO questo JSON:
       regSent = $('hs-sent'), regSentEmail = $('hs-sent-email'),
       errBox = $('hs-error'), errText = $('hs-error-text');
 
+  // Box "10 crediti gratis": sta dentro #hs-result, quindi lo mostra insieme al contenitore;
+  // senza un'immagine generata (quota esaurita, errore) nasconde la cornice vuota.
+  // home_register_view: una volta per pagina, per misurare quante prove arrivano a vedere l'invito.
+  var registerViewed = false;
+  function showRegister(scroll) {
+    if (!register) return;
+    var frame = result && result.querySelector('.hs-result__frame');
+    if (frame) frame.style.display = state.stagedDataUrl ? '' : 'none';
+    if (result) result.classList.add('show');
+    register.classList.remove('hidden');
+    if (scroll) { try { register.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }
+    if (!registerViewed) { registerViewed = true; track('home_register_view'); }
+  }
   function showError(msg) { if (errText) errText.textContent = msg; if (errBox) errBox.style.display = 'block'; }
   function hideError() { if (errBox) errBox.style.display = 'none'; }
   function selectedStyle() {
@@ -430,8 +443,8 @@ Restituisci SOLO questo JSON:
     var ok = await canGenerateAnonymously();
     if (!ok) {
       showError(EN ? 'You already used the free try. Register below for 10 free credits to continue.' : 'Hai già usato la prova gratuita. Registrati qui sotto per 10 crediti gratis e continuare.');
-      if (register) { register.classList.remove('hidden'); register.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-      track('home_quota_exceeded'); return;
+      track('home_quota_exceeded');
+      showRegister(true); return;
     }
     hideError(); track('home_generate_start');
     var finKey = selectedFin();
@@ -471,7 +484,7 @@ Restituisci SOLO questo JSON:
       showError(EN
         ? 'Generation failed — please try again in a moment. You can also register below for 10 free credits and continue in the app.'
         : 'Generazione non riuscita — riprova tra poco. Puoi anche registrarti qui sotto per 10 crediti gratis e continuare nell\'app.');
-      if (register) register.classList.remove('hidden');
+      showRegister(false);
       return;
     }
     clearInterval(cycler); if (loading) loading.classList.remove('show'); genBtn.disabled = false;
@@ -480,6 +493,9 @@ Restituisci SOLO questo JSON:
     if (resultImg) resultImg.src = state.stagedDataUrl;
     if (result) { result.classList.add('show'); try { result.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }
     track('home_generate_success');
+    // Invito a registrarsi subito sotto il risultato della prima prova riuscita (consiglio staged-20261213-4):
+    // prima compariva solo a salvataggio finito, e su quota esaurita/errore restava nascosto dentro #hs-result.
+    showRegister(false);
 
     // Persist to anonGenerations so the app can bootstrap the project after login
     state.saved = await recordGeneration({
@@ -488,7 +504,6 @@ Restituisci SOLO questo JSON:
       origB64: state.fileB64, origMime: state.fileMime,
       origName: (state.file && state.file.name) || 'original.jpg'
     });
-    if (register) register.classList.remove('hidden');
   });
 
   // before/after toggle on the result image
