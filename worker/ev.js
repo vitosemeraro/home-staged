@@ -12,6 +12,8 @@ const EVENTS = ['view', 'click_app', 'sign_up', 'generate_lead', 'contact_email'
   'home_upload', 'home_generate_start', 'home_generate_success', 'home_generate_fail', 'home_quota_exceeded',
   // Invito a registrarsi visto nello studio della home (14/12/2026, consiglio staged-20261213-4)
   'home_register_view',
+  // Studio della home entrato nello schermo, una volta per visita (15/12/2026, consiglio staged-20261214-3)
+  'home_studio_view',
   // Dentro l'app (09/12/2026, app.html window.appEv): foto caricata, generazione avviata/riuscita/fallita, nuovo account
   'app_upload', 'app_generate_start', 'app_generate_success', 'app_generate_fail', 'app_sign_up'];
 const ORIGINS = ['https://home-staged.ai', 'https://www.home-staged.ai', 'https://staged-ai.web.app', 'https://staged-ai.firebaseapp.com'];

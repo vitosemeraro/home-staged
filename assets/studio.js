@@ -541,4 +541,23 @@ Restituisci SOLO questo JSON:
   updateStudioForFin(selectedFin());
 
   initCityAutocomplete();
+
+  // Studio visto (15/12/2026, consiglio staged-20261214-3): una volta per visita, quando #studio entra
+  // nello schermo. Serve a capire se chi arriva in home scorre fino allo studio (viste → studio → caricamento).
+  // s = 'link' se ci si arriva da un link #studio (es. "Prova ora"), altrimenti 'scroll'.
+  (function studioView() {
+    var KEY = 'hs_studio_view:' + location.pathname;
+    try { if (sessionStorage.getItem(KEY)) return; } catch (e) {}
+    function fire() {
+      try { if (sessionStorage.getItem(KEY)) return; sessionStorage.setItem(KEY, '1'); } catch (e) {}
+      try { if (window.hsEvent) window.hsEvent('home_studio_view', { src: location.hash === '#studio' ? 'link' : 'scroll' }); } catch (e) {}
+    }
+    if (!('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].isIntersecting) { io.disconnect(); fire(); return; }
+      }
+    }, { threshold: 0, rootMargin: '0px 0px -30% 0px' });  // la parte alta dello studio supera il 70% dello schermo
+    io.observe(studioRoot);
+  })();
 })();
