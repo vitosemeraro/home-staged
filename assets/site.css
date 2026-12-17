@@ -109,6 +109,7 @@ select.input {
 .newsletter .field { flex: 1 1 200px; }
 .newsletter .btn { white-space: nowrap; }
 .newsletter .form-msg { flex-basis: 100%; }
+.newsletter .hs-nl { flex-basis: 100%; font-size: 13px; }
 
 /* ---------- LEGAL PROSE ---------- */
 .prose { max-width: 760px; }

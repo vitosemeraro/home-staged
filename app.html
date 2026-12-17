@@ -1082,7 +1082,10 @@ onAuthStateChanged(auth, async (user) => {
     const ref=doc(db,'users',user.uid);
     const snap=await getDoc(ref);
     if(!snap.exists()){
-      await setDoc(ref,{email:user.email,displayName:user.displayName||'',credits:10,createdAt:new Date().toISOString()});
+      const _nl=localStorage.getItem('staged_newsletter');
+      const _nlData=_nl===null?{}:{newsletter:_nl==='1',newsletterSource:'home',newsletterAt:new Date().toISOString()};
+      await setDoc(ref,Object.assign({email:user.email,displayName:user.displayName||'',credits:10,createdAt:new Date().toISOString()},_nlData));
+      try{localStorage.removeItem('staged_newsletter');}catch(e){}
       window._userCredits=10;
       if(window.appEv) window.appEv('app_sign_up', true);
     } else { window._userCredits=snap.data().credits||0; }

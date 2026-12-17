@@ -344,7 +344,7 @@ Restituisci SOLO questo JSON:
   // CONTROLLER — wires the new design's studio DOM
   // ════════════════════════════════════════════════════════
   var $ = function (id) { return document.getElementById(id); };
-  var state = { file: null, fileB64: null, fileMime: null, fileDataUrl: null, stagedDataUrl: null, saved: false };
+  var state = { file: null, fileB64: null, fileMime: null, fileDataUrl: null, stagedDataUrl: null, saved: false, saving: false };
 
   var fileInput = $('hs-file'), drop = $('hs-drop'), preview = $('hs-preview'),
       pvThumb = $('hs-preview-thumb'), pvName = $('hs-preview-name'),
@@ -442,6 +442,9 @@ Restituisci SOLO questo JSON:
 
     var ok = await canGenerateAnonymously();
     if (!ok) {
+      // La prova gratuita di questo browser è già in anonGenerations: il link via email la ritrova nell'app.
+      // Senza questo il modulo "10 crediti gratis" restava bloccato su "aspetta il salvataggio" (17/12/2026).
+      state.saved = true;
       showError(EN ? 'You already used the free try. Register below for 10 free credits to continue.' : 'Hai già usato la prova gratuita. Registrati qui sotto per 10 crediti gratis e continuare.');
       track('home_quota_exceeded');
       showRegister(true); return;
@@ -498,12 +501,14 @@ Restituisci SOLO questo JSON:
     showRegister(false);
 
     // Persist to anonGenerations so the app can bootstrap the project after login
+    state.saving = true;
     state.saved = await recordGeneration({
       prefs: prefs, analysis: analysis,
       stagedB64: staged.b64, stagedMime: staged.mime,
       origB64: state.fileB64, origMime: state.fileMime,
       origName: (state.file && state.file.name) || 'original.jpg'
     });
+    state.saving = false;
   });
 
   // before/after toggle on the result image
@@ -521,12 +526,17 @@ Restituisci SOLO questo JSON:
     e.preventDefault();
     var email = (regEmail.value || '').trim();
     if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { showError(EN ? 'Enter a valid email.' : 'Inserisci un\'email valida.'); regEmail.focus(); return; }
-    if (!state.saved) { showError(EN ? 'Hang on — your analysis is still saving. Try again in a moment.' : 'Aspetta un attimo che la tua analisi sia salvata, poi riprova.'); return; }
+    // Aspetta solo se un salvataggio è in corso: dopo quota esaurita o errore l'email va accettata lo stesso.
+    if (state.saving) { showError(EN ? 'Hang on — your analysis is still saving. Try again in a moment.' : 'Aspetta un attimo che la tua analisi sia salvata, poi riprova.'); return; }
     var btn = regForm.querySelector('[type="submit"]'); var lbl = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = EN ? 'Sending…' : 'Invio in corso…'; }
     track('home_email_submitted');
+    // Newsletter (spunta già selezionata, 17/12/2026): l'app la scrive nel doc users alla prima registrazione.
+    var nlBox = document.getElementById('hs-newsletter');
+    try { localStorage.setItem('staged_newsletter', nlBox && nlBox.checked ? '1' : '0'); } catch (e) {}
     try {
       await sendMagicLink(email);
+      hideError();
       if (regForm) regForm.style.display = 'none';
       if (regSentEmail) regSentEmail.textContent = email;
       if (regSent) regSent.classList.add('show');
