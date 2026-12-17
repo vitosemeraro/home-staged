@@ -531,6 +531,9 @@ Restituisci SOLO questo JSON:
     var btn = regForm.querySelector('[type="submit"]'); var lbl = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = EN ? 'Sending…' : 'Invio in corso…'; }
     track('home_email_submitted');
+    // Newsletter (spunta già selezionata, 17/12/2026): l'app la scrive nel doc users alla prima registrazione.
+    var nlBox = document.getElementById('hs-newsletter');
+    try { localStorage.setItem('staged_newsletter', nlBox && nlBox.checked ? '1' : '0'); } catch (e) {}
     try {
       await sendMagicLink(email);
       hideError();
