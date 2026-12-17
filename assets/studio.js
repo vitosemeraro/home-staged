@@ -17,6 +17,7 @@
   // ── config (mirror of landing.html) ───────────────────────
   var BACKEND_URL = 'https://homestager-backend-833352316081.europe-west1.run.app';
   var STAGED_SECRET = 'hs_beta_2025_v1';
+  var MAIL_URL = 'https://staged-mail.cfdist2.workers.dev/login-link';
   // Return URL = the APP (app.html) in the same folder, with ?bootstrap={anonId}.
   var APP_URL = (function () {
     var folder = location.pathname.replace(/[^/]*$/, '');     // strip filename, keep trailing slash
@@ -335,7 +336,19 @@ Restituisci SOLO questo JSON:
     await whenFbReady();
     if (!window._fbAuth || !window._fbSendSignInLinkToEmail) throw new Error(EN ? 'Auth service unavailable. Try again shortly.' : 'Servizio di autenticazione non disponibile. Riprova tra un momento.');
     var url = APP_URL + '?bootstrap=' + encodeURIComponent(getAnonId());
-    await window._fbSendSignInLinkToEmail(window._fbAuth, email, { url: url, handleCodeInApp: true });
+    // Mail con il marchio staged.ai (Worker staged-mail, 17/12/2026). Se non risponde entro 10 s
+    // o risponde con un errore, ripiega sulla mail standard di Firebase: il link arriva comunque.
+    var sentBranded = false;
+    try {
+      var ctl = ('AbortController' in window) ? new AbortController() : null;
+      var tmo = ctl ? setTimeout(function () { ctl.abort(); }, 10000) : null;
+      var r = await fetch(MAIL_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email, url: url, lang: EN ? 'en' : 'it' }), signal: ctl ? ctl.signal : undefined });
+      if (tmo) clearTimeout(tmo);
+      if (r.status === 429) throw new Error(EN ? 'Too many requests. Try again in an hour.' : 'Troppe richieste. Riprova tra un\'ora.');
+      sentBranded = r.ok;
+    } catch (e) { if (e && /Troppe|Too many/.test(e.message)) throw e; }
+    if (!sentBranded) await window._fbSendSignInLinkToEmail(window._fbAuth, email, { url: url, handleCodeInApp: true });
     localStorage.setItem('emailForSignIn', email);
     localStorage.setItem('staged_bootstrap_anonId', getAnonId());
   }
