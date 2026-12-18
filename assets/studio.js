@@ -208,7 +208,9 @@ Restituisci SOLO questo JSON:
       setTimeout(function () { resolve(); }, 5000);
     });
   }
-  function track(ev) { try { if (window.clarity) window.clarity('event', ev); if (window.dataLayer) window.dataLayer.push({ event: ev }); if (window.hsEvent) { window.hsEvent(ev); if (ev === 'home_email_submitted') window.hsEvent('sign_up', { method: 'magic_link' }); } } catch (e) {} }
+  /* Task force 18/12/2026: chi arriva da una guida (?from=seo_cta_…) porta la sorgente sugli eventi dello studio. */
+  var FROM = ''; try { FROM = String(new URLSearchParams(location.search).get('from') || '').slice(0, 40); } catch (e) {}
+  function track(ev) { try { if (window.clarity) window.clarity('event', ev); if (window.dataLayer) window.dataLayer.push({ event: ev }); if (window.hsEvent) { window.hsEvent(ev, FROM ? { src: FROM } : undefined); if (ev === 'home_email_submitted') window.hsEvent('sign_up', { method: 'magic_link' }); } } catch (e) {} }
   function authHeaders() { return { 'Content-Type': 'application/json', 'X-Staged-Token': STAGED_SECRET, 'X-User-UID': getAnonId() }; }
 
   // ── image helpers ─────────────────────────────────────────
@@ -561,6 +563,12 @@ Restituisci SOLO questo JSON:
 
   var finPick = studioRoot.querySelector('.fin-pick');
   if (finPick) finPick.addEventListener('click', function (e) { var b = e.target.closest('.fp'); if (b) updateStudioForFin(b.getAttribute('data-fin') || 'staging'); });
+  /* Task force 18/12/2026: ?fin=ristrutturazione|foto|svuota dalle guide preseleziona la finalità dello studio. */
+  (function () {
+    var f = ''; try { f = new URLSearchParams(location.search).get('fin') || ''; } catch (e) {}
+    if (!/^(staging|ristrutturazione|foto|svuota)$/.test(f) || !finPick) return;
+    finPick.querySelectorAll('.fp').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-fin') === f)); });
+  })();
   updateStudioForFin(selectedFin());
 
   initCityAutocomplete();
@@ -573,7 +581,7 @@ Restituisci SOLO questo JSON:
     try { if (sessionStorage.getItem(KEY)) return; } catch (e) {}
     function fire() {
       try { if (sessionStorage.getItem(KEY)) return; sessionStorage.setItem(KEY, '1'); } catch (e) {}
-      try { if (window.hsEvent) window.hsEvent('home_studio_view', { src: location.hash === '#studio' ? 'link' : 'scroll' }); } catch (e) {}
+      try { if (window.hsEvent) window.hsEvent('home_studio_view', { src: location.hash === '#studio' ? (FROM || 'link') : 'scroll' }); } catch (e) {}
     }
     if (!('IntersectionObserver' in window)) return;
     var io = new IntersectionObserver(function (entries) {

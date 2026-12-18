@@ -47,6 +47,10 @@
     var h = a.getAttribute('href') || '';
     if (h.indexOf('mailto:') === 0) window.hsEvent('contact_email', { link_url: h });
     else if (/(^|\/)app\.html/.test(h)) window.hsEvent('click_app', { cta: a.getAttribute('data-event') || 'link' });
+    /* Task force 18/12/2026: i bottoni delle guide portano allo studio della home (#studio, prova senza account)
+       invece che ad app.html (schermata di accesso): 3 click_app dalle guide in 28 giorni, 0 prove nell'app.
+       Restano contati come click_app, con la cta (data-event) come sorgente. */
+    else if (/#studio$/.test(h) && /^seo_cta/.test(a.getAttribute('data-event') || '')) window.hsEvent('click_app', { cta: a.getAttribute('data-event') });
   }, true);
 
   var EN = document.documentElement.lang === 'en';
