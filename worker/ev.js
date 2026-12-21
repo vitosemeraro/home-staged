@@ -36,8 +36,16 @@ async function ev(req, env, ctx) {
   const p = clean(j.p, 160);
   if (!p.startsWith('/')) return none;
   const ts = new Date().toISOString().slice(0, 16).replace('T', ' ');
-  ctx.waitUntil(env.DB.prepare('INSERT INTO events (ts, e, p, l, s, v) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(ts, j.e, p, clean(j.l, 8), clean(j.s, 40), 0).run().catch(() => {}));
+  const l = clean(j.l, 8), s = clean(j.s, 40);
+  // home_studio_view (21/12/2026, consiglio staged-20261221-2): dal 15/12 arrivava a coppie nello stesso minuto
+  // (11 coppie su 24 eventi), perché la home viene caricata due volte di fila (anche 'view' è doppio, orari
+  // regolari): una sola riga per evento, pagina, lingua, sorgente e minuto.
+  const dedup = j.e === 'home_studio_view';
+  const sql = dedup
+    ? 'INSERT INTO events (ts, e, p, l, s, v) SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM events WHERE ts = ? AND e = ? AND p = ? AND l = ? AND s = ?)'
+    : 'INSERT INTO events (ts, e, p, l, s, v) VALUES (?, ?, ?, ?, ?, ?)';
+  const args = dedup ? [ts, j.e, p, l, s, 0, ts, j.e, p, l, s] : [ts, j.e, p, l, s, 0];
+  ctx.waitUntil(env.DB.prepare(sql).bind(...args).run().catch(() => {}));
   return none;
 }
 

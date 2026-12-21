@@ -24,6 +24,9 @@
     home_studio_view: 1 };  // studio della home entrato nello schermo, una volta per visita (15/12/2026, consiglio staged-20261214-3)  // invito "10 crediti gratis" visto nello studio (14/12/2026, consiglio staged-20261213-4)
   function evCount(name, params) {
     if (!EV_NAMES[name]) return;
+    /* Browser automatici (21/12/2026, consiglio staged-20261221-2): la home arrivava due volte di fila a orari
+       regolari (view + home_studio_view doppi): navigator.webdriver è vero solo nei browser pilotati da script. */
+    if (navigator.webdriver) return;
     try {
       var p = params || {};
       var body = JSON.stringify({ e: name, p: location.pathname, l: document.documentElement.lang || '', s: String(p.cta || p.method || p.form || p.src || '').slice(0, 40) });
