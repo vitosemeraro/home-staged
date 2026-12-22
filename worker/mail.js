@@ -8,7 +8,11 @@
 // Segreti (impostati su Cloudflare, mai nel repository):
 //   FIREBASE_SA    JSON dell'account di servizio del progetto staged-ai (firebase-adminsdk)
 //   BREVO_API_KEY  chiave API v3 di Brevo (dominio home-staged.ai già autenticato con DKIM brevo1/brevo2)
+//   NOTIFY_TO      indirizzo che riceve le richieste del modulo contatti (variabile su Cloudflare, mai nel repository)
 // POST /login-link {"email":"…","url":"https://home-staged.ai/app.html?bootstrap=…","lang":"it"|"en"} → 204 | 4xx | 503
+// POST /contatto  {"nome","email","ruolo","messaggio","origine","lang","test"} → 204 | 4xx | 503 (22/12/2026)
+//   Manda la richiesta a NOTIFY_TO con oggetto "[staged richiesta]" ("[staged test]" se test) e Reply-To di chi scrive,
+//   poi la mail di conferma a chi ha scritto. Se la prima non parte risponde 503 e il sito ripiega su Formspree.
 
 const ORIGINS = ['https://home-staged.ai', 'https://www.home-staged.ai', 'https://staged-ai.web.app', 'https://staged-ai.firebaseapp.com'];
 const URL_OK = /^https:\/\/(www\.)?home-staged\.ai\/|^https:\/\/staged-ai(--[a-z0-9-]+)?\.web\.app\//;
@@ -150,6 +154,103 @@ async function sendBrevo(env, to, t, link) {
   if (!r.ok) throw new Error('brevo ' + r.status + ' ' + (await r.text()).slice(0, 200));
 }
 
+// ── modulo contatti (22/12/2026): mail a Vito + conferma a chi scrive ──
+const RUOLI = { agente: 'Agente immobiliare', 'property-manager': 'Property manager', host: 'Host / affitti brevi', altro: 'Altro' };
+const C = {
+  it: {
+    subject: 'Abbiamo ricevuto il tuo messaggio – staged.ai',
+    pre: 'Ti rispondiamo entro un giorno lavorativo.',
+    hi: (n) => 'Ciao ' + n + ',',
+    body: 'grazie per averci scritto. Abbiamo ricevuto il tuo messaggio dalla pagina contatti di staged.ai e ti rispondiamo entro un giorno lavorativo, di solito molto prima, a questo indirizzo.',
+    copy: 'Il tuo messaggio:',
+    cta: 'Intanto prova lo studio →',
+    foot: 'Hai ricevuto questa mail perché qualcuno ha scritto a staged.ai dal modulo contatti con questo indirizzo. Se non sei stato tu, ignorala.',
+    site: 'https://home-staged.ai/',
+  },
+  en: {
+    subject: 'We got your message – staged.ai',
+    pre: 'We will reply within one business day.',
+    hi: (n) => 'Hi ' + n + ',',
+    body: 'thanks for writing to us. We received your message from the staged.ai contact page and will reply to this address within one business day, usually much sooner.',
+    copy: 'Your message:',
+    cta: 'Meanwhile, try the studio →',
+    foot: 'You received this email because someone wrote to staged.ai from the contact form with this address. If it wasn\'t you, just ignore it.',
+    site: 'https://home-staged.ai/en/',
+  },
+};
+function confirmHtml(t, nome, msg) {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(t.subject)}</title></head>
+<body style="margin:0;padding:0;background:#FAF8F4;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(t.pre)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF8F4;"><tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFDF9;border:1px solid #E7E0D1;border-radius:14px;">
+<tr><td style="padding:28px 32px 8px;">
+  <a href="${t.site}" style="text-decoration:none;"><img src="https://home-staged.ai/assets/img/logo.png" width="36" height="36" alt="" style="vertical-align:middle;border-radius:8px;border:0;">
+  <span style="font-family:Georgia,'Times New Roman',serif;font-size:22px;color:#221D15;vertical-align:middle;padding-left:8px;">staged<span style="color:#946E32;">.ai</span></span></a>
+</td></tr>
+<tr><td style="padding:16px 32px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#221D15;">
+  <p style="font-size:16px;line-height:1.55;margin:0 0 10px;">${esc(t.hi(nome))}</p>
+  <p style="font-size:16px;line-height:1.55;color:#5C5347;margin:0 0 20px;">${esc(t.body)}</p>
+  <div style="background:#F4F0E7;border-radius:10px;padding:16px 20px;">
+    <p style="font-size:14px;font-weight:600;color:#221D15;margin:0 0 8px;">${esc(t.copy)}</p>
+    <p style="font-size:14px;line-height:1.5;color:#5C5347;margin:0;white-space:pre-wrap;">${esc(msg)}</p>
+  </div>
+  <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 28px;"><tr><td style="border-radius:999px;background:#C9A86C;">
+    <a href="${t.site}#studio" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:600;color:#221D15;text-decoration:none;border-radius:999px;">${esc(t.cta)}</a>
+  </td></tr></table>
+</td></tr>
+</table>
+<p style="max-width:560px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#8A8174;margin:18px auto 0;padding:0 16px;">${esc(t.foot)}<br><a href="${t.site}" style="color:#946E32;">home-staged.ai</a></p>
+</td></tr></table></body></html>`;
+}
+async function brevoSend(env, payload) {
+  const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', accept: 'application/json', 'api-key': env.BREVO_API_KEY },
+    body: JSON.stringify({ sender: FROM, ...payload }),
+  });
+  if (!r.ok) throw new Error('brevo ' + r.status + ' ' + (await r.text()).slice(0, 200));
+}
+async function contatto(req, env) {
+  if (!cors(req)['Access-Control-Allow-Origin']) return reply(req, 403, { error: 'origin' });
+  if (!env.BREVO_API_KEY || !env.NOTIFY_TO) return reply(req, 503, { fallback: true });
+  let j;
+  try { j = JSON.parse((await req.text()).slice(0, 12000)); } catch { return reply(req, 400, { error: 'json' }); }
+  if (j._gotcha) return reply(req, 204);  // trappola per i bot: risposta muta
+  const clip = (v, n) => String(v || '').trim().slice(0, n);
+  const nome = clip(j.nome, 80), email = clip(j.email, 254).toLowerCase(), msg = clip(j.messaggio, 5000);
+  const ruolo = RUOLI[j.ruolo] || 'Altro', origine = clip(j.origine, 120), test = !!j.test;
+  const lang = j.lang === 'en' ? 'en' : 'it';
+  if (!nome || !msg) return reply(req, 400, { error: 'campi' });
+  if (!/^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$/.test(email)) return reply(req, 400, { error: 'email' });
+  const ip = req.headers.get('CF-Connecting-IP') || '';
+  if (await overLimit('cip', ip, 5) || await overLimit('cem', email, 3)) return reply(req, 429, { error: 'limit' });
+  const tag = test ? '[staged test]' : '[staged richiesta]';
+  const righe = [['Nome', nome], ['Email', email], ['Ruolo', ruolo], ['Lingua', lang.toUpperCase()], ['Pagina', origine]];
+  try {
+    await brevoSend(env, {
+      to: [{ email: env.NOTIFY_TO }], replyTo: { email, name: nome },
+      subject: tag + ' ' + nome + ' – ' + ruolo,
+      textContent: righe.map(r => r[0] + ': ' + r[1]).join('\n') + '\n\n' + msg + '\n\nRispondi a questa mail per scrivere a ' + email + '.',
+      htmlContent: '<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#221D15;">' +
+        righe.map(r => '<b>' + esc(r[0]) + ':</b> ' + esc(r[1])).join('<br>') +
+        '<p style="white-space:pre-wrap;background:#F4F0E7;padding:12px 16px;border-radius:8px;">' + esc(msg) + '</p>' +
+        '<p style="color:#5C5347;font-size:13px;">Rispondi a questa mail per scrivere a ' + esc(email) + '.</p></div>',
+      tags: ['contatto'],
+    });
+  } catch (e) {
+    console.log('[contatto] ' + (e && e.message));  // nessun indirizzo nei log
+    return reply(req, 503, { fallback: true });
+  }
+  const t = C[lang];
+  try {
+    await brevoSend(env, { to: [{ email, name: nome }], subject: t.subject, htmlContent: confirmHtml(t, nome, msg),
+      textContent: [t.hi(nome), '', t.body, '', t.copy, msg, '', t.site, '', t.foot].join('\n'), tags: ['contatto-conferma'] });
+  } catch (e) {
+    console.log('[contatto-conferma] ' + (e && e.message));
+  }
+  return reply(req, 204);
+}
+
 async function loginLink(req, env) {
   if (!cors(req)['Access-Control-Allow-Origin']) return reply(req, 403, { error: 'origin' });
   if (!env.FIREBASE_SA || !env.BREVO_API_KEY) return reply(req, 503, { fallback: true });
@@ -177,9 +278,14 @@ export default {
     const u = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
     if (u.pathname === '/login-link' && req.method === 'POST') return loginLink(req, env);
+    if (u.pathname === '/contatto' && req.method === 'POST') return contatto(req, env);
     if (u.pathname === '/preview' && req.method === 'GET') {  // anteprima della mail con un link finto, per i controlli grafici
       const t = u.searchParams.get('lang') === 'en' ? T.en : T.it;
       return new Response(mailHtml(t, 'https://home-staged.ai/app.html?esempio=1'), { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    }
+    if (u.pathname === '/preview-contatto' && req.method === 'GET') {  // anteprima della conferma del modulo contatti
+      const t = u.searchParams.get('lang') === 'en' ? C.en : C.it;
+      return new Response(confirmHtml(t, 'Giulia', 'Vorrei una demo per la mia agenzia: 40 immobili al mese.'), { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
     }
     return new Response('staged-mail', { status: 404 });
   },

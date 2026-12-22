@@ -57,6 +57,7 @@
   }, true);
 
   var EN = document.documentElement.lang === 'en';
+  var CONTACT_URL = 'https://staged-mail.cfdist2.workers.dev/contatto';
 
   /* ---------- analytics IDs (README §13) ---------- */
   var GTM_ID = 'GTM-MX9H34XN';      // tag manager (Clarity/other tags)
@@ -204,13 +205,34 @@
         var btn = form.querySelector('[type="submit"]');
         var label = btn ? btn.innerHTML : '';
         if (btn) { btn.disabled = true; btn.textContent = EN ? 'Sending…' : 'Invio in corso…'; }
-        fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } })
+        // Modulo contatti (22/12/2026): prima il Worker staged-mail (mail a Vito + conferma a chi scrive),
+        // se non risponde entro 10 s o dà errore si ripiega su Formspree come prima.
+        // ?t=1 nell'indirizzo = prova: oggetto "[staged test]" e niente generate_lead nel contatore.
+        var fev0 = form.getAttribute('data-event') || 'form_submit';
+        var isTest = /[?&]t=1(&|$)/.test(location.search);
+        var viaFormspree = function () {
+          return fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } });
+        };
+        var send = viaFormspree;
+        if (fev0 === 'contact_submit' && window.fetch && window.AbortController) {
+          send = function () {
+            var fd = new FormData(form), ctl = new AbortController();
+            var timer = setTimeout(function () { ctl.abort(); }, 10000);
+            return fetch(CONTACT_URL, {
+              method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ nome: fd.get('nome'), email: fd.get('email'), ruolo: fd.get('ruolo'), messaggio: fd.get('messaggio'),
+                origine: location.pathname, lang: EN ? 'en' : 'it', test: isTest, _gotcha: fd.get('_gotcha') || '' })
+            }).then(function (r) { clearTimeout(timer); return (r.ok || r.status === 400 || r.status === 429) ? r : viaFormspree(); },
+                    function () { clearTimeout(timer); return viaFormspree(); });
+          };
+        }
+        send()
           .then(function (res) {
             if (res.ok) {
               if (window.clarity) { try { window.clarity('event', form.getAttribute('data-event') || 'form_submit'); } catch (e) {} }
               var fev = form.getAttribute('data-event') || 'form_submit';
               window.hsEvent(fev);
-              if (fev === 'contact_submit') window.hsEvent('generate_lead', { form: 'contatti' });
+              if (fev === 'contact_submit' && !isTest) window.hsEvent('generate_lead', { form: 'contatti' });
               if (fev === 'newsletter_signup') window.hsEvent('sign_up', { method: 'newsletter' });
               var redirect = form.getAttribute('data-redirect');
               if (redirect) { window.location.href = redirect; return; }
@@ -218,6 +240,13 @@
               showMsg(form, form.getAttribute('data-success') || (EN ? '✓ Sent — we’ll be in touch.' : '✓ Inviato — ti risponderemo presto.'), false);
               if (btn) { btn.disabled = false; btn.innerHTML = label; }
             } else {
+              if (res.status === 429 || res.status === 400) {
+                showMsg(form, res.status === 429
+                  ? (EN ? 'Too many messages in a short time. Try again later or email hello@home-staged.ai' : 'Troppi invii in poco tempo. Riprova più tardi o scrivici a hello@home-staged.ai')
+                  : (EN ? 'Check your name, email and message, then try again.' : 'Controlla nome, email e messaggio e riprova.'), true);
+                if (btn) { btn.disabled = false; btn.innerHTML = label; }
+                return;
+              }
               res.json().then(function (data) {
                 var t = (data && data.errors) ? data.errors.map(function (x) { return x.message; }).join(', ')
                   : (EN ? 'Something went wrong. Try again or email hello@home-staged.ai' : 'Si è verificato un errore. Riprova o scrivici a hello@home-staged.ai');
