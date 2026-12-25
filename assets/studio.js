@@ -437,18 +437,36 @@ Restituisci SOLO questo JSON:
     fileInput.addEventListener('change', function (e) { if (e.target.files[0]) handleFile(e.target.files[0]); });
   }
 
-  async function handleFile(file) {
+  async function handleFile(file, sampleKey) {
     if (!file.type || file.type.indexOf('image/') !== 0) { showError(EN ? 'Invalid format. Use JPG or PNG.' : 'Formato non valido. Usa JPG o PNG.'); return; }
     if (file.size > 12 * 1024 * 1024) { showError(EN ? 'File too large. Max 12 MB.' : 'File troppo grande. Max 12 MB.'); return; }
-    hideError(); state.file = file; track('home_upload');
+    hideError(); state.file = file;
+    // Stanza di esempio (25/12/2026, consiglio staged-20261224-2): evento a parte, s = quale esempio
+    if (sampleKey) { try { if (window.clarity) window.clarity('event', 'home_sample_pick'); if (window.dataLayer) window.dataLayer.push({ event: 'home_sample_pick' }); if (window.hsEvent) window.hsEvent('home_sample_pick', { src: sampleKey }); } catch (e) {} }
+    else track('home_upload');
     var url = URL.createObjectURL(file);
     if (pvThumb) pvThumb.style.backgroundImage = 'url(' + url + ')';
     if (pvName) pvName.textContent = file.name;
     try { var raw = await fileToB64(file); var small = await compressImage(raw.dataUrl, 1400, 0.92); state.fileB64 = small.b64; state.fileMime = small.mime; state.fileDataUrl = small.dataUrl; }
     catch (e) { var raw2 = await fileToB64(file); state.fileB64 = raw2.b64; state.fileMime = raw2.mime; state.fileDataUrl = raw2.dataUrl; }
     if (drop) drop.classList.add('hidden');
+    if (samples) samples.classList.add('hidden');
     if (preview) preview.classList.add('show');
   }
+
+  // Stanze di esempio: chi non ha una foto sotto mano ne sceglie una con un clic (stesso percorso del caricamento)
+  var samples = $('hs-samples');
+  if (samples) samples.addEventListener('click', async function (e) {
+    var b = e.target.closest('.hs-sample'); if (!b) return;
+    var url = b.getAttribute('data-sample'), key = b.getAttribute('data-key') || 'esempio';
+    b.classList.add('is-loading');
+    try {
+      var res = await fetch(url); if (!res.ok) throw new Error('HTTP ' + res.status);
+      var blob = await res.blob();
+      await handleFile(new File([blob], (EN ? 'sample-' + ({ camera: 'bedroom', 'soggiorno-vuoto': 'empty-living-room', 'soggiorno-disordine': 'cluttered-living-room' }[key] || 'room') : 'esempio-' + key) + '.jpg', { type: blob.type || 'image/jpeg' }), key);
+    } catch (err) { showError(EN ? 'Could not load the sample photo. Upload your own photo instead.' : 'Non riesco a caricare la foto di esempio. Carica una tua foto.'); }
+    finally { b.classList.remove('is-loading'); }
+  });
   var changeBtn = $('hs-change'); if (changeBtn) changeBtn.addEventListener('click', function () { fileInput.click(); });
 
   if (genBtn) genBtn.addEventListener('click', async function () {

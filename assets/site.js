@@ -21,6 +21,7 @@
   var EV_NAMES = { view: 1, click_app: 1, sign_up: 1, generate_lead: 1, contact_email: 1,
     home_upload: 1, home_generate_start: 1, home_generate_success: 1, home_generate_fail: 1, home_quota_exceeded: 1,
     home_register_view: 1,
+    home_sample_pick: 1,  // stanza di esempio scelta nello studio (25/12/2026, consiglio staged-20261224-2)
     home_studio_view: 1 };  // studio della home entrato nello schermo, una volta per visita (15/12/2026, consiglio staged-20261214-3)  // invito "10 crediti gratis" visto nello studio (14/12/2026, consiglio staged-20261213-4)
   function evCount(name, params) {
     if (!EV_NAMES[name]) return;
