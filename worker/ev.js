@@ -42,7 +42,9 @@ async function ev(req, env, ctx) {
   // home_studio_view (21/12/2026, consiglio staged-20261221-2): dal 15/12 arrivava a coppie nello stesso minuto
   // (11 coppie su 24 eventi), perché la home viene caricata due volte di fila (anche 'view' è doppio, orari
   // regolari): una sola riga per evento, pagina, lingua, sorgente e minuto.
-  const dedup = j.e === 'home_studio_view';
+  // 'view' (28/12/2026, consiglio staged-20261228-1): il bot non dichiara navigator.webdriver e manda ancora
+  // 2 'view' nello stesso minuto sulla home IT (24-28/12) e 4 da bing.com su una guida EN (27/12): stessa regola.
+  const dedup = j.e === 'home_studio_view' || j.e === 'view';
   const sql = dedup
     ? 'INSERT INTO events (ts, e, p, l, s, v) SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM events WHERE ts = ? AND e = ? AND p = ? AND l = ? AND s = ?)'
     : 'INSERT INTO events (ts, e, p, l, s, v) VALUES (?, ?, ?, ?, ?, ?)';
