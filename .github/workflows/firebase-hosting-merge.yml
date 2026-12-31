@@ -11,6 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # lastmod della sitemap dalla storia git: cambia solo se cambiano title,
+      # description o contenuto principale (non bottoni, menu o footer)
+      - name: Aggiorna lastmod della sitemap
+        run: python3 tools/sitemap_lastmod.py
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
